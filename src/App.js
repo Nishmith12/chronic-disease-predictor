@@ -4,12 +4,12 @@ import { BarChart, Bar, XAxis, YAxis, Tooltip, Legend, ResponsiveContainer } fro
 // Main App Component
 const App = () => {
     const [formData, setFormData] = useState({
-        age: '',
+        age: '52',
         gender: 'male',
-        bmi: '',
-        bloodPressure: '',
-        glucose: '',
-        cholesterol: '',
+        bmi: '28.1',
+        bloodPressure: '130',
+        glucose: '140',
+        cholesterol: '240',
         smoking: 'no',
         alcohol: 'no',
         exercise: 'moderate',
@@ -24,6 +24,7 @@ const App = () => {
         setFormData(prev => ({ ...prev, [name]: value }));
     };
 
+    // This function calls the comprehensive backend
     const handleSubmit = async (e) => {
         e.preventDefault();
         setError('');
@@ -35,42 +36,54 @@ const App = () => {
         setLoading(true);
         setPrediction(null);
 
-        // Simulate API call to a machine learning model
-        await new Promise(resolve => setTimeout(resolve, 2000));
+        try {
+            const response = await fetch('http://127.0.0.1:5000/predict', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(formData),
+            });
 
-        // Mock prediction logic
-        const mockPrediction = {
-            diabetes: {
-                risk: Math.min(95, (formData.glucose / 180) * 50 + (formData.bmi / 40) * 30 + (formData.age / 100) * 20).toFixed(1),
-                recommendations: [
-                    'Monitor your blood sugar levels regularly.',
-                    'Follow a balanced diet with controlled carbohydrate intake.',
-                    'Engage in regular physical activity for at least 30 minutes a day.',
-                    'Consult a doctor for a comprehensive diabetes management plan.'
-                ]
-            },
-            heartDisease: {
-                risk: Math.min(95, (formData.bloodPressure / 180) * 40 + (formData.cholesterol / 300) * 40 + (formData.age / 100) * 20).toFixed(1),
-                recommendations: [
-                    'Adopt a heart-healthy diet low in sodium and saturated fats.',
-                    'Incorporate aerobic exercises like brisk walking or swimming into your routine.',
-                    'Manage stress through relaxation techniques like meditation or yoga.',
-                    'Avoid smoking and limit alcohol consumption.'
-                ]
-            },
-            cancer: {
-                risk: Math.min(95, (formData.smoking === 'yes' ? 40 : 0) + (formData.alcohol === 'yes' ? 20 : 0) + (formData.age / 100) * 30 + (formData.bmi > 30 ? 10 : 0)).toFixed(1),
-                recommendations: [
-                    'If you smoke, seek help to quit.',
-                    'Limit alcohol intake and maintain a healthy weight.',
-                    'Eat a diet rich in fruits, vegetables, and whole grains.',
-                    'Schedule regular cancer screenings as recommended by your doctor.'
-                ]
+            if (!response.ok) {
+                throw new Error('Network response was not ok');
             }
-        };
 
-        setPrediction(mockPrediction);
-        setLoading(false);
+            const result = await response.json();
+            
+            const newPrediction = {
+                diabetes: {
+                    risk: result.diabetes.risk.toFixed(1),
+                    recommendations: [
+                        'Monitor your blood sugar levels regularly.',
+                        'Follow a balanced diet with controlled carbohydrate intake.',
+                        'Engage in regular physical activity for at least 30 minutes a day.',
+                    ]
+                },
+                heartDisease: {
+                    risk: result.heartDisease.risk.toFixed(1),
+                    recommendations: [
+                        'Adopt a heart-healthy diet low in sodium and saturated fats.',
+                        'Incorporate aerobic exercises like brisk walking or swimming.',
+                        'Manage stress through relaxation techniques like meditation or yoga.',
+                    ]
+                },
+                cancer: {
+                    risk: result.cancer.risk.toFixed(1),
+                    recommendations: [
+                        'If you smoke, seek help to quit.',
+                        'Limit alcohol intake and maintain a healthy weight.',
+                        'Eat a diet rich in fruits, vegetables, and whole grains.',
+                    ]
+                }
+            };
+
+            setPrediction(newPrediction);
+
+        } catch (err) {
+            setError('Failed to get a prediction. Is the backend server running?');
+            console.error("Fetch error:", err);
+        } finally {
+            setLoading(false);
+        }
     };
 
     return (
@@ -90,7 +103,7 @@ const App = () => {
                     <div className="lg:col-span-2">
                         {loading && <LoadingSpinner />}
                         {prediction && !loading && (
-                            <PredictionResults prediction={prediction} formData={formData} />
+                            <PredictionResults prediction={prediction} />
                         )}
                         {!prediction && !loading && <WelcomeMessage />}
                     </div>
@@ -106,7 +119,7 @@ const Header = () => (
     <header className="bg-white shadow-md">
         <div className="container mx-auto px-4 py-4 md:px-8 flex justify-between items-center">
             <div className="flex items-center">
-                <svg className="w-10 h-10 text-blue-600 mr-3" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                 <svg className="w-10 h-10 text-blue-600 mr-3" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
                 <h1 className="text-2xl font-bold text-gray-800">Chronic Disease Predictor</h1>
             </div>
         </div>
@@ -116,7 +129,7 @@ const Header = () => (
 // Patient Data Form Component
 const PatientDataForm = ({ formData, handleChange, handleSubmit, loading, error }) => (
     <div className="bg-white p-6 rounded-lg shadow-lg">
-        <h2 className="text-xl font-semibold mb-4 text-gray-700">Enter Your Health Data</h2>
+        <h2 className="text-xl font-semibold mb-4 text-gray-700">Enter Patient Health Data</h2>
         <form onSubmit={handleSubmit}>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <InputField label="Age" name="age" type="number" value={formData.age} onChange={handleChange} required />
@@ -133,64 +146,40 @@ const PatientDataForm = ({ formData, handleChange, handleSubmit, loading, error 
             </div>
             {error && <p className="text-red-500 text-sm mt-4">{error}</p>}
             <button type="submit" disabled={loading} className="w-full mt-6 bg-blue-600 text-white py-3 rounded-lg font-semibold hover:bg-blue-700 transition duration-300 disabled:bg-blue-300">
-                {loading ? 'Analyzing...' : 'Predict Now'}
+                {loading ? 'Analyzing...' : 'Predict All Risks'}
             </button>
         </form>
     </div>
 );
 
-// Input Field Component
 const InputField = ({ label, name, type, value, onChange, required, step }) => (
     <div>
         <label htmlFor={name} className="block text-sm font-medium text-gray-600 mb-1">{label}</label>
-        <input
-            id={name}
-            name={name}
-            type={type}
-            value={value}
-            onChange={onChange}
-            required={required}
-            step={step}
-            className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-        />
+        <input id={name} name={name} type={type} value={value} onChange={onChange} required={required} step={step} className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500" />
     </div>
 );
 
-// Select Field Component
 const SelectField = ({ label, name, value, onChange, options }) => (
     <div>
         <label htmlFor={name} className="block text-sm font-medium text-gray-600 mb-1">{label}</label>
-        <select
-            id={name}
-            name={name}
-            value={value}
-            onChange={onChange}
-            className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-        >
-            {options.map(option => (
-                <option key={option.value} value={option.value}>{option.label}</option>
-            ))}
+        <select id={name} name={name} value={value} onChange={onChange} className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
+            {options.map(option => (<option key={option.value} value={option.value}>{option.label}</option>))}
         </select>
     </div>
 );
 
-// Loading Spinner
 const LoadingSpinner = () => (
-    <div className="flex justify-center items-center h-full">
-        <div className="animate-spin rounded-full h-32 w-32 border-t-2 border-b-2 border-blue-600"></div>
-    </div>
+    <div className="flex justify-center items-center h-full"><div className="animate-spin rounded-full h-32 w-32 border-t-2 border-b-2 border-blue-600"></div></div>
 );
 
-// Welcome Message
 const WelcomeMessage = () => (
     <div className="bg-white p-8 rounded-lg shadow-lg text-center">
         <h2 className="text-2xl font-bold text-gray-800 mb-4">Welcome to the Health Predictor</h2>
-        <p className="text-gray-600">Please enter your health data on the left to get a prediction of your risk for chronic diseases and personalized health recommendations.</p>
+        <p className="text-gray-600">Enter patient data on the left to get a real-time risk prediction from our AI models.</p>
     </div>
 );
 
-// Prediction Results Component
-const PredictionResults = ({ prediction, formData }) => {
+const PredictionResults = ({ prediction }) => {
     const riskData = [
         { name: 'Diabetes', risk: parseFloat(prediction.diabetes.risk), fill: '#EF4444' },
         { name: 'Heart Disease', risk: parseFloat(prediction.heartDisease.risk), fill: '#3B82F6' },
@@ -200,7 +189,7 @@ const PredictionResults = ({ prediction, formData }) => {
     return (
         <div className="space-y-8">
             <div className="bg-white p-6 rounded-lg shadow-lg">
-                <h2 className="text-xl font-semibold mb-4 text-gray-700">Risk Analysis</h2>
+                <h2 className="text-xl font-semibold mb-4 text-gray-700">Overall Risk Analysis</h2>
                 <div className="h-80">
                     <ResponsiveContainer width="100%" height="100%">
                         <BarChart data={riskData} layout="vertical" margin={{ top: 20, right: 30, left: 20, bottom: 5 }}>
@@ -220,7 +209,6 @@ const PredictionResults = ({ prediction, formData }) => {
     );
 };
 
-// Disease Risk Card
 const DiseaseRiskCard = ({ title, data, color }) => {
     const COLORS = {
         red: { bg: 'bg-red-50', border: 'border-red-500', text: 'text-red-600' },
@@ -232,22 +220,19 @@ const DiseaseRiskCard = ({ title, data, color }) => {
     return (
         <div className={`${selectedColor.bg} p-6 rounded-lg shadow-lg border-l-4 ${selectedColor.border}`}>
             <div className="flex justify-between items-center">
-                <h3 className={`text-xl font-semibold ${selectedColor.text}`}>{title}</h3>
-                <div className="text-3xl font-bold text-gray-800">{data.risk}% Risk</div>
+                <h3 className={`text-xl font-semibold ${selectedColor.text}`}>{title} Risk</h3>
+                <div className="text-3xl font-bold text-gray-800">{data.risk}%</div>
             </div>
             <div className="mt-4">
                 <h4 className="font-semibold text-gray-700 mb-2">Personalized Recommendations:</h4>
                 <ul className="list-disc list-inside space-y-1 text-gray-600">
-                    {data.recommendations.map((rec, index) => (
-                        <li key={index}>{rec}</li>
-                    ))}
+                    {data.recommendations.map((rec, index) => ( <li key={index}>{rec}</li> ))}
                 </ul>
             </div>
         </div>
     );
 };
 
-// Footer Component
 const Footer = () => (
     <footer className="bg-white mt-8 py-4">
         <div className="container mx-auto px-4 text-center text-gray-600">
